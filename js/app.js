@@ -219,6 +219,7 @@
     setTxt('.nav-btn[data-tab="browse"] .nav-label', tr("navBrowse"));
     setTxt('.nav-btn[data-tab="credits"] .nav-label', tr("navCredits"));
     setTxt("#openAutoSchedBtn span", tr("autoBtn"));
+    setTxt("#openImportToolbarBtn span", tr("importBtn"));
     const sIn = document.getElementById("searchInput");
     if (sIn) sIn.placeholder = tr("searchPlaceholder");
     setTxt("#resetFiltersBtn", tr("resetFilters"));
@@ -792,11 +793,7 @@
     setW("segGened", summary.gened);
     setW("segExt", summary.ext);
 
-    const pct = Math.min(100, Math.round(summary.crossRatio * 100));
-    document.getElementById("ratioText").textContent = `${pct}%`;
-    const bar = document.getElementById("ratioBar");
-    bar.style.width = `${pct}%`;
-    bar.classList.toggle("over", summary.ntcu > 0 && summary.crossRatio > 1 / 3 + 0.005);
+    renderGraduationProgress(summary);
 
     document.getElementById("ruleWarnings").innerHTML = summary.warnings
       .map(
@@ -828,6 +825,76 @@
     document.getElementById("timelineList").innerHTML = tl
       .map((t) => `<li><span class="timeline-date">${esc(t.date)}</span><span>${esc(t.label)}</span></li>`)
       .join("");
+  }
+
+  function defaultRemainingSemesters(grade) {
+    // Spring semester 115-2: Y1 -> 7 left, Y2 -> 5 left, Y3 -> 3 left, Y4 -> 1 left
+    if (grade === 1) return 7;
+    if (grade === 2) return 5;
+    if (grade === 3) return 3;
+    if (grade === 4) return 1;
+    return 7;
+  }
+
+  function renderGraduationProgress(summary) {
+    const goal = state.gradGoal || { targetCredits: 128, manualPassedCredits: "", remainingSemesters: 0 };
+    const meta = state.takenMeta || { totalCredits: 0, reqCredits: 0, elecCredits: 0, genedCredits: 0, peCredits: 0 };
+    const target = Math.max(1, Number(goal.targetCredits) || 128);
+    const hasManual = goal.manualPassedCredits !== "" && goal.manualPassedCredits !== null && goal.manualPassedCredits !== undefined;
+    const doneCredits = hasManual ? Math.max(0, Number(goal.manualPassedCredits) || 0) : Number(meta.totalCredits) || 0;
+    const planCredits = summary.total || 0;
+    const combined = doneCredits + planCredits;
+    const remainAfterNow = Math.max(0, target - combined);
+    const remainBeforeNow = Math.max(0, target - doneCredits);
+    const pct = Math.min(100, Math.round((combined / target) * 100));
+    const semLeft = Math.max(1, Number(goal.remainingSemesters) || defaultRemainingSemesters(state.profile && state.profile.grade));
+
+    const hl = document.getElementById("gradHeadline");
+    const pctEl = document.getElementById("gradPct");
+    const barDone = document.getElementById("gradBarDone");
+    const barPlan = document.getElementById("gradBarPlan");
+    const paceEl = document.getElementById("gradPace");
+    const catRow = document.getElementById("gradCatRow");
+    const tIn = document.getElementById("gradTargetInput");
+    const pIn = document.getElementById("gradPassedInput");
+    const sIn = document.getElementById("gradSemInput");
+
+    if (hl) {
+      hl.innerHTML =
+        remainAfterNow === 0
+          ? `預計達標 <strong class="mono">${combined}</strong> / ${target} 學分`
+          : `距離畢業還差 <strong class="mono">${remainAfterNow}</strong> 學分 <span class="muted-meta mono">（已過 ${doneCredits}＋本學期 ${planCredits}）</span>`;
+    }
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (barDone) barDone.style.width = `${Math.min(100, (doneCredits / target) * 100)}%`;
+    if (barPlan) barPlan.style.width = `${Math.min(Math.max(0, 100 - (doneCredits / target) * 100), (planCredits / target) * 100)}%`;
+    if (paceEl) {
+      if (remainAfterNow === 0) {
+        paceEl.textContent = "加上本學期預選課表後已達設定的畢業總學分門檻（實際採計仍請依系辦畢業審查為準）。";
+      } else if (semLeft <= 1) {
+        const needNow = remainBeforeNow;
+        paceEl.textContent = `目標最後 1 學期修完：含本學期總計需修 ${needNow} 學分，目前預選尚差 ${remainAfterNow} 學分。`;
+      } else {
+        const futureSems = semLeft - 1;
+        const avgFuture = (remainAfterNow / futureSems).toFixed(1).replace(/\.0$/, "");
+        const avgAll = (remainBeforeNow / semLeft).toFixed(1).replace(/\.0$/, "");
+        paceEl.textContent = `依剩餘 ${semLeft} 學期（含本學期）：全程平均每學期 ${avgAll} 學分；本學期後 ${futureSems} 學期平均需修 ${avgFuture} 學分。`;
+      }
+    }
+    if (catRow) {
+      const hasMeta = (meta.courseItems && meta.courseItems.length > 0) || doneCredits > 0;
+      catRow.innerHTML = hasMeta
+        ? [
+            `<span class="tag tag-req mono">必修 ${meta.reqCredits || 0}${summary.req ? `+${summary.req}` : ""}</span>`,
+            `<span class="tag tag-elec mono">選修 ${meta.elecCredits || 0}${summary.elec ? `+${summary.elec}` : ""}</span>`,
+            `<span class="tag tag-gened mono">通識 ${meta.genedCredits || 0}${summary.gened ? `+${summary.gened}` : ""}</span>`,
+            `<span class="tag mono">體育 ${meta.peCredits || 0}</span>`,
+          ].join("")
+        : `<span class="muted-meta">匯入歷年紀錄或手動填入已通過學分，即可自動計算畢業進度與每學期平均學分。</span>`;
+    }
+    if (tIn && document.activeElement !== tIn) tIn.value = String(target);
+    if (pIn && document.activeElement !== pIn) pIn.value = hasManual ? String(goal.manualPassedCredits) : "";
+    if (sIn && document.activeElement !== sIn) sIn.value = goal.remainingSemesters ? String(goal.remainingSemesters) : "";
   }
 
   function renderRequiredChecklist() {
@@ -885,6 +952,7 @@
             (x) => TakenParser.normalizeTitle(x) !== norm
           );
         }
+        recomputeTakenMetaFromList();
         persist();
         renderAll();
       };
@@ -1123,6 +1191,18 @@
     document.getElementById("takenBackdrop").classList.add("hidden");
   }
 
+  function recomputeTakenMetaFromList() {
+    const itemsMap = new Map(
+      ((state.takenMeta && state.takenMeta.courseItems) || []).map((it) => [TakenParser.normalizeTitle(it.name), it])
+    );
+    const items = (state.takenCourses || []).map((name) => {
+      const hit = itemsMap.get(TakenParser.normalizeTitle(name));
+      return hit || { name, cat: "other", credits: 0 };
+    });
+    const totals = TakenParser.summarizeItems(items);
+    state.takenMeta = { ...totals, courseItems: items };
+  }
+
   function renderTakenSavedChips() {
     const list = state.takenCourses || [];
     const cnt = document.getElementById("takenModalCount");
@@ -1142,6 +1222,7 @@
     box.querySelectorAll("[data-rm-taken]").forEach((btn) => {
       btn.onclick = () => {
         state.takenCourses.splice(Number(btn.dataset.rmTaken), 1);
+        recomputeTakenMetaFromList();
         persist();
         renderTakenSavedChips();
         renderAll();
@@ -1149,20 +1230,33 @@
     });
   }
 
-  function showTakenPreview(names) {
-    pendingParsedTaken = names;
+  function showTakenPreview(parsed) {
+    const items = Array.isArray(parsed) ? parsed.map((n) => ({ name: n, cat: "other", credits: 0 })) : (parsed.passed || []);
+    const failedCount = parsed && !Array.isArray(parsed) ? parsed.failedCount || 0 : 0;
+    const totals = parsed && !Array.isArray(parsed) ? parsed.totals : TakenParser.summarizeItems(items);
+    pendingParsedTaken = items;
     const box = document.getElementById("takenPreviewBox");
     const lbl = document.getElementById("takenPreviewLabel");
+    const sum = document.getElementById("takenPreviewSummary");
     const chips = document.getElementById("takenPreviewChips");
-    if (!names.length) {
+    if (!items.length) {
       box.classList.add("hidden");
       showToast("沒有解析出課程名稱，請確認內容格式");
       return;
     }
     const existing = takenNormSet();
-    const newCount = names.filter((n) => !existing.has(TakenParser.normalizeTitle(n))).length;
-    lbl.textContent = `解析出 ${names.length} 門（新增 ${newCount} 門）`;
-    chips.innerHTML = names.map((n) => `<span class="tag">${esc(n)}</span>`).join("");
+    const newCount = items.filter((it) => !existing.has(TakenParser.normalizeTitle(it.name))).length;
+    lbl.textContent = `已通過 ${items.length} 門（新增 ${newCount} 門）`;
+    if (sum) {
+      const failNote = failedCount > 0 ? `｜已略過 ${failedCount} 門未通過（保留可重修）` : "";
+      sum.textContent = `學分小計 ${totals.totalCredits}（必修 ${totals.reqCredits}・選修 ${totals.elecCredits}・通識 ${totals.genedCredits}・體育 ${totals.peCredits}）${failNote}｜已丟棄分數等其他欄位`;
+    }
+    chips.innerHTML = items
+      .map((it) => {
+        const cls = it.cat === "req" ? "tag-req" : it.cat === "elec" ? "tag-elec" : it.cat === "gened" ? "tag-gened" : "";
+        return `<span class="tag ${cls}">${esc(it.name)}${it.credits ? ` (${it.credits})` : ""}</span>`;
+      })
+      .join("");
     box.classList.remove("hidden");
   }
 
@@ -1588,8 +1682,10 @@
       showToast("已清除系級設定");
     };
 
-    // Taken courses modal
+    // Taken courses modal (accessible from Schedule toolbar, Credits tab, and Auto Scheduler)
     document.getElementById("openTakenBtn").onclick = openTakenModal;
+    const tbImport = document.getElementById("openImportToolbarBtn");
+    if (tbImport) tbImport.onclick = openTakenModal;
     document.getElementById("closeTakenBtn").onclick = closeTakenModal;
     document.getElementById("takenBackdrop").onclick = (e) => {
       if (e.target.id === "takenBackdrop") closeTakenModal();
@@ -1603,28 +1699,52 @@
       const file = e.target.files && e.target.files[0];
       e.target.value = "";
       if (!file) return;
-      const text = await file.text();
-      const parsed = TakenParser.parseTakenText(text, allCourses);
-      showTakenPreview(parsed);
+      const isPdf = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+      try {
+        let text = "";
+        if (isPdf) {
+          showToast("正在於本機解析 PDF…（檔案不會上傳）");
+          text = await TakenParser.extractPdfTextLines(file);
+          if (!text || text.length < 20) {
+            showToast("這份 PDF 是空白的（沒有文字層），請改用瀏覽器「列印 → 另存為 PDF」或全選複製貼上。");
+            return;
+          }
+        } else {
+          text = await file.text();
+        }
+        const parsed = TakenParser.parseTakenText(text, allCourses);
+        showTakenPreview(parsed);
+      } catch (err) {
+        showToast(`解析失敗：${err.message}`);
+      }
     };
     document.getElementById("confirmTakenBtn").onclick = () => {
       const existing = takenNormSet();
+      state.takenMeta = state.takenMeta || { totalCredits: 0, reqCredits: 0, elecCredits: 0, genedCredits: 0, peCredits: 0, courseItems: [] };
+      const curItems = Array.isArray(state.takenMeta.courseItems) ? state.takenMeta.courseItems.slice() : [];
+      const itemIdx = new Map(curItems.map((x, i) => [TakenParser.normalizeTitle(x.name), i]));
       let added = 0;
-      for (const name of pendingParsedTaken) {
-        const norm = TakenParser.normalizeTitle(name);
+      for (const it of pendingParsedTaken) {
+        const norm = TakenParser.normalizeTitle(it.name);
         if (!existing.has(norm)) {
           existing.add(norm);
-          state.takenCourses.push(name);
+          state.takenCourses.push(it.name);
+          curItems.push({ name: it.name, cat: it.cat || "other", credits: Number(it.credits) || 0 });
+          itemIdx.set(norm, curItems.length - 1);
           added += 1;
+        } else if (itemIdx.has(norm) && it.credits > 0 && !(curItems[itemIdx.get(norm)].credits > 0)) {
+          curItems[itemIdx.get(norm)] = { name: it.name, cat: it.cat || "other", credits: Number(it.credits) || 0 };
         }
       }
+      const totals = TakenParser.summarizeItems(curItems);
+      state.takenMeta = { ...totals, courseItems: curItems };
       pendingParsedTaken = [];
       document.getElementById("takenPreviewBox").classList.add("hidden");
       document.getElementById("takenPasteArea").value = "";
       persist();
       renderTakenSavedChips();
       renderAll();
-      showToast(`已新增 ${added} 門已修課程（僅存本機）`);
+      showToast(`已匯入 ${added} 門新課程（目前合計 ${totals.totalCredits} 學分，僅存本機）`);
     };
     const addSingle = () => {
       const input = document.getElementById("takenSingleInput");
@@ -1633,6 +1753,7 @@
       const norm = TakenParser.normalizeTitle(val);
       if (!takenNormSet().has(norm)) {
         state.takenCourses.push(val);
+        recomputeTakenMetaFromList();
         persist();
         renderTakenSavedChips();
         renderAll();
@@ -1653,12 +1774,28 @@
       if (!state.takenCourses.length) return;
       if (window.confirm("確定要清空所有已修課程紀錄嗎？")) {
         state.takenCourses = [];
+        state.takenMeta = { totalCredits: 0, reqCredits: 0, elecCredits: 0, genedCredits: 0, peCredits: 0, courseItems: [] };
         persist();
         renderTakenSavedChips();
         renderAll();
         showToast("已清空已修清單");
       }
     };
+
+    // Graduation progress inline inputs
+    const wireGoalInput = (id, key, isStr) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.oninput = () => {
+        state.gradGoal = state.gradGoal || { targetCredits: 128, manualPassedCredits: "", remainingSemesters: 0 };
+        state.gradGoal[key] = isStr ? el.value.trim() : Number(el.value) || 0;
+        persist();
+        renderGraduationProgress(computeCategorySummary(getSelectedCourses()));
+      };
+    };
+    wireGoalInput("gradTargetInput", "targetCredits", false);
+    wireGoalInput("gradPassedInput", "manualPassedCredits", true);
+    wireGoalInput("gradSemInput", "remainingSemesters", false);
 
     // Auto scheduler modal
     document.getElementById("openAutoSchedBtn").onclick = () => {
@@ -1750,8 +1887,9 @@
         state.selectedIds = res.selectedIds;
         if (res.profile) state.profile = { ...state.profile, ...res.profile };
         if (res.takenCourses) state.takenCourses = res.takenCourses;
+        if (res.takenMeta) state.takenMeta = { ...state.takenMeta, ...res.takenMeta };
+        if (res.gradGoal) state.gradGoal = { ...state.gradGoal, ...res.gradGoal };
         if (res.courseNotes) state.courseNotes = { ...state.courseNotes, ...res.courseNotes };
-        if (res.manualCredits) state.manualCredits = { ...state.manualCredits, ...res.manualCredits };
         persist();
         renderAll();
         showToast(`已匯入 ${res.selectedIds.length} 門課程`);
@@ -1779,7 +1917,7 @@
     applyLanguage();
     wireEvents();
     try {
-      const ver = "20261228-nchu-v1";
+      const ver = "20261228-nchu-v2";
       const [periodsRes, nchuRes, ntcuRes] = await Promise.all([
         fetch(`./data/periods.json?v=${ver}`, { cache: "no-store" }),
         fetch(`./data/nchu-1152-courses.json?v=${ver}`, { cache: "no-store" }),

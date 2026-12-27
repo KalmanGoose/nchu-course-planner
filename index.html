@@ -103,6 +103,10 @@
               <span class="legend-item"><span class="cat-sq gened"></span><span data-i18n="catGened">通識</span></span>
               <span class="legend-item"><span class="cat-sq ext"></span><span data-i18n="catExt">跨校/進修</span></span>
             </div>
+            <button id="openImportToolbarBtn" class="btn btn-secondary btn-sm" type="button" title="匯入已修課程（貼上文字或文字層 PDF）">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <span data-i18n="importBtn">匯入</span>
+            </button>
             <button id="openAutoSchedBtn" class="btn btn-primary btn-sm" type="button">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="17" y2="18"/><circle cx="18" cy="12" r="2"/><circle cx="19.5" cy="18" r="1.5"/></svg>
               <span>自動排課</span>
@@ -239,14 +243,33 @@
               <div class="seg-ext" id="segExt" style="width:0%"></div>
             </div>
 
-            <div class="ratio-block">
-              <div class="ratio-label-row">
-                <span data-i18n="ratioLabel">跨校占比（中教大，一般原則 ≤ 1/3）</span>
-                <strong class="mono" id="ratioText">0%</strong>
+            <div class="grad-panel">
+              <div class="grad-top-row">
+                <div>
+                  <div class="grad-eyebrow" data-i18n="gradProgressTitle">畢業進度預估</div>
+                  <div class="grad-headline" id="gradHeadline">距離畢業還差 <strong class="mono">128</strong> 學分</div>
+                </div>
+                <div class="grad-pct mono" id="gradPct">0%</div>
               </div>
-              <div class="progress-track">
-                <div id="ratioBar" class="progress-fill" style="width:0%"></div>
-                <div class="ratio-marker" style="left:33.33%" title="1/3"></div>
+              <div class="grad-track" aria-hidden="true">
+                <div class="grad-fill-done" id="gradBarDone" style="width:0%"></div>
+                <div class="grad-fill-plan" id="gradBarPlan" style="width:0%"></div>
+              </div>
+              <div class="grad-pace" id="gradPace">依剩餘 7 學期估算，平均每學期建議修 18.3 學分</div>
+              <div class="grad-cat-row" id="gradCatRow"></div>
+              <div class="grad-inputs">
+                <label class="field">
+                  <span data-i18n="gradTargetLabel">畢業總門檻</span>
+                  <input id="gradTargetInput" type="number" min="60" max="200" inputmode="numeric" value="128" />
+                </label>
+                <label class="field">
+                  <span data-i18n="gradPassedLabel">已通過（不含體育）</span>
+                  <input id="gradPassedInput" type="number" min="0" max="200" inputmode="numeric" placeholder="自動" />
+                </label>
+                <label class="field">
+                  <span data-i18n="gradSemLabel">剩餘學期（含本學期）</span>
+                  <input id="gradSemInput" type="number" min="1" max="12" inputmode="numeric" placeholder="自動" />
+                </label>
               </div>
             </div>
 
@@ -419,22 +442,24 @@
 
       <div class="auto-form">
         <div class="auto-group">
-          <label class="auto-label" for="takenPasteArea">貼上教務系統表格或一行一課名（或匯入 .txt / .csv / .json）</label>
-          <textarea id="takenPasteArea" class="note-textarea" style="min-height:96px" placeholder="可直接全選複製教務系統「歷年／畢審」表格貼上，或直接輸入課名（每行一門）。系統只取課名，自動丟棄其他欄位。"></textarea>
+          <label class="auto-label" for="takenPasteArea">貼上教務系統歷年紀錄文字，或上傳文字層 PDF／檔案</label>
+          <textarea id="takenPasteArea" class="note-textarea" style="min-height:96px" placeholder="推薦：在教務系統「歷年查詢頁」直接全選複製貼上，或使用瀏覽器「列印 → 另存為 PDF」後上傳。分數僅於瀏覽器記憶體判定 ≥ 60（未過會自動保留可重修），隨後立即丟棄。"></textarea>
           <div class="btn-row">
-            <button id="parseTakenBtn" class="btn btn-primary" type="button">解析並預覽課名</button>
+            <button id="parseTakenBtn" class="btn btn-primary" type="button">解析並預覽</button>
             <label class="btn btn-secondary file-btn">
-              <span>匯入檔案</span>
-              <input id="takenFileInput" type="file" accept=".txt,.csv,.json,text/plain,text/csv,application/json" hidden />
+              <span>上傳 PDF / 檔案</span>
+              <input id="takenFileInput" type="file" accept=".pdf,.txt,.csv,.json,application/pdf,text/plain,text/csv,application/json" hidden />
             </label>
           </div>
+          <p class="muted-note tiny" id="takenImportTip" style="margin:2px 0 0">提示：學校系統內建灰色 Print 鈕可能會輸出空白 PDF；若遇空白提示，請改用瀏覽器 Cmd/Ctrl+P 另存 PDF 或直接全選複製貼上。</p>
         </div>
 
         <div id="takenPreviewBox" class="taken-preview hidden">
-          <div class="section-head" style="margin-bottom:8px">
+          <div class="section-head" style="margin-bottom:6px">
             <span class="auto-label" id="takenPreviewLabel">擷取結果</span>
-            <button id="confirmTakenBtn" class="btn btn-primary btn-sm" type="button">加入清單</button>
+            <button id="confirmTakenBtn" class="btn btn-primary btn-sm" type="button">確認匯入</button>
           </div>
+          <div id="takenPreviewSummary" class="muted-note tiny" style="margin:0 0 8px"></div>
           <div id="takenPreviewChips" class="completed-list"></div>
         </div>
 

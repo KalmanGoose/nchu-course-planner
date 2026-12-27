@@ -1,4 +1,4 @@
-/* Local-only storage helpers (never sends any data to a server, never stores raw student IDs) */
+/* Local-only storage helpers (never sends any data to a server, never stores raw student IDs or grades) */
 (function (global) {
   "use strict";
 
@@ -6,27 +6,34 @@
 
   function defaultState() {
     return {
-      version: 1,
+      version: 2,
       selectedIds: [],
       profile: {
-        deptCode: "", // Course-system dept code, e.g. U23, U56, U64A, N01G
-        grade: 0, // 0 = unspecified, 1..4
-        entryYear: 0, // Derived ROC entry year only (no raw ID saved)
+        deptCode: "",
+        grade: 0,
+        entryYear: 0,
       },
-      takenCourses: [], // Plain course titles imported locally by the user
+      takenCourses: [], // Plain course titles only
+      takenMeta: {
+        totalCredits: 0,
+        reqCredits: 0,
+        elecCredits: 0,
+        genedCredits: 0,
+        peCredits: 0,
+        courseItems: [], // [{ name, cat, credits }] — zero scores/GPA/IDs
+      },
+      gradGoal: {
+        targetCredits: 128,
+        manualPassedCredits: "", // Optional override when user hasn't imported records
+        remainingSemesters: 0, // 0 = auto-estimate from profile.grade
+      },
       checkedRequired: {},
-      courseNotes: {}, // courseId -> { sweet: "", workload: "", note: "" }
-      manualCredits: {
-        genEd: "",
-        deptElective: "",
-        external: "",
-        pe: "",
-      },
-      theme: "auto", // auto | light | dark
-      palette: "studio", // studio | graphite | pine | ink
-      lang: "zh", // zh | en
-      algorithm: "beam", // beam | csp | greedy
-      viewMode: "week", // week (default) | day
+      courseNotes: {},
+      theme: "auto",
+      palette: "studio",
+      lang: "zh",
+      algorithm: "beam",
+      viewMode: "week",
       activeDay: 1,
     };
   }
@@ -44,6 +51,18 @@
         takenCourses: Array.isArray(parsed.takenCourses)
           ? parsed.takenCourses.filter((x) => typeof x === "string" && x.trim())
           : [],
+        takenMeta: {
+          ...base.takenMeta,
+          ...(parsed.takenMeta && typeof parsed.takenMeta === "object" ? parsed.takenMeta : {}),
+          courseItems:
+            parsed.takenMeta && Array.isArray(parsed.takenMeta.courseItems)
+              ? parsed.takenMeta.courseItems
+              : [],
+        },
+        gradGoal: {
+          ...base.gradGoal,
+          ...(parsed.gradGoal && typeof parsed.gradGoal === "object" ? parsed.gradGoal : {}),
+        },
         profile: {
           ...base.profile,
           ...(parsed.profile && typeof parsed.profile === "object" ? parsed.profile : {}),
@@ -56,10 +75,6 @@
           parsed.courseNotes && typeof parsed.courseNotes === "object"
             ? parsed.courseNotes
             : {},
-        manualCredits: {
-          ...base.manualCredits,
-          ...(parsed.manualCredits || {}),
-        },
       };
     } catch {
       return defaultState();
@@ -83,9 +98,10 @@
       profile: state.profile,
       selectedIds: state.selectedIds,
       takenCourses: state.takenCourses,
+      takenMeta: state.takenMeta,
+      gradGoal: state.gradGoal,
       checkedRequired: state.checkedRequired,
       courseNotes: state.courseNotes,
-      manualCredits: state.manualCredits,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json;charset=utf-8",
@@ -109,23 +125,18 @@
     return {
       selectedIds: Array.from(new Set(filteredIds)),
       droppedCount: parsed.selectedIds.length - filteredIds.length,
-      profile:
-        parsed.profile && typeof parsed.profile === "object" ? parsed.profile : null,
+      profile: parsed.profile && typeof parsed.profile === "object" ? parsed.profile : null,
       takenCourses: Array.isArray(parsed.takenCourses)
         ? parsed.takenCourses.filter((x) => typeof x === "string" && x.trim())
         : null,
+      takenMeta: parsed.takenMeta && typeof parsed.takenMeta === "object" ? parsed.takenMeta : null,
+      gradGoal: parsed.gradGoal && typeof parsed.gradGoal === "object" ? parsed.gradGoal : null,
       checkedRequired:
         parsed.checkedRequired && typeof parsed.checkedRequired === "object"
           ? parsed.checkedRequired
           : {},
       courseNotes:
-        parsed.courseNotes && typeof parsed.courseNotes === "object"
-          ? parsed.courseNotes
-          : null,
-      manualCredits:
-        parsed.manualCredits && typeof parsed.manualCredits === "object"
-          ? parsed.manualCredits
-          : null,
+        parsed.courseNotes && typeof parsed.courseNotes === "object" ? parsed.courseNotes : null,
     };
   }
 

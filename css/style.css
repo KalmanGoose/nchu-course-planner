@@ -52,7 +52,7 @@
 }
 
 /* Palette: Graphite */
-[data-palette="graphite"] {
+:root[data-palette="graphite"] {
   --ink: #18181b;
   --ink-secondary: #52525b;
   --ink-muted: #71717a;
@@ -67,7 +67,7 @@
 }
 
 /* Palette: Pine */
-[data-palette="pine"] {
+:root[data-palette="pine"] {
   --bg: #f8faf9;
   --bg-chrome: #eef2f0;
   --bg-subtle: #e7edea;
@@ -92,7 +92,7 @@
 }
 
 /* Palette: High Contrast Ink */
-[data-palette="ink"] {
+:root[data-palette="ink"] {
   --bg: #ffffff;
   --bg-chrome: #f4f4f5;
   --bg-subtle: #e4e4e7;
@@ -2578,5 +2578,89 @@ button {
   }
   .kpi-strip.kpi-four .kpi-cell:nth-child(4) {
     border-top: 1px solid var(--border);
+  }
+}
+
+/* Graduation progress module (replaces cross-campus ratio bar) */
+.grad-panel {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-btn);
+  background: var(--bg-chrome);
+  margin-bottom: 12px;
+}
+.grad-top-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.grad-eyebrow {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-bottom: 2px;
+}
+.grad-headline {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.grad-headline strong {
+  font-size: 20px;
+  font-weight: 700;
+}
+.grad-pct {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--c-req-ink);
+}
+.grad-track {
+  position: relative;
+  height: 10px;
+  width: 100%;
+  background: var(--bg-subtle);
+  border-radius: 3px;
+  overflow: hidden;
+  display: flex;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+}
+.grad-fill-done {
+  height: 100%;
+  background: var(--ink);
+  transition: width 0.25s ease;
+}
+.grad-fill-plan {
+  height: 100%;
+  background: var(--c-req);
+  opacity: 0.72;
+  transition: width 0.25s ease;
+}
+.grad-pace {
+  font-size: 12.5px;
+  color: var(--ink-secondary);
+  margin-bottom: 8px;
+}
+.grad-cat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.grad-inputs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 480px) {
+  .grad-inputs {
+    grid-template-columns: 1fr 1fr;
+  }
+  .grad-inputs .field:last-child {
+    grid-column: span 2;
   }
 }
