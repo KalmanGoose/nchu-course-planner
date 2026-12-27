@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW" data-palette="studio">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0F1115" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="興大課表" />
+  <title>興大課表規劃 · NCHU Course Planner 115-2</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon.svg" />
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-bar">
+        <div class="brand-wrap">
+          <svg class="brand-mark" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="18" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <line x1="2" y1="8.5" x2="22" y2="8.5" stroke="currentColor" stroke-width="1.5"/>
+            <rect x="5" y="11.5" width="6" height="3.2" rx="1" fill="var(--c-req)"/>
+            <rect x="13" y="13.8" width="6" height="4.2" rx="1" fill="var(--c-gened)"/>
+          </svg>
+          <h1 class="app-title">興大課表規劃</h1>
+          <span class="term-label mono">115-2</span>
+        </div>
+
+        <nav class="top-nav" aria-label="主導覽">
+          <button class="nav-btn active" type="button" data-tab="schedule">
+            <span class="nav-label">課表</span>
+            <span class="nav-dot hidden" id="topNavConflictDot"></span>
+          </button>
+          <button class="nav-btn" type="button" data-tab="browse">
+            <span class="nav-label">找課</span>
+          </button>
+          <button class="nav-btn" type="button" data-tab="credits">
+            <span class="nav-label">學分</span>
+          </button>
+        </nav>
+
+        <div class="header-right">
+          <button id="openProfileBtn" class="ctrl-btn profile-btn" type="button" title="輸入學號前 7 碼或設定系級">
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.6-3.4 4.7-5 8-5s6.4 1.6 8 5"/></svg>
+            <span id="profileBtnLabel">設定系級</span>
+          </button>
+
+          <div class="header-stats desktop-stats">
+            <span class="stat-item"><strong class="mono" id="hdrTotalD">0</strong> <span data-i18n="creditsUnit">學分</span></span>
+            <span id="hdrConflictD" class="stat-conflict hidden"><span data-i18n="conflict">衝堂</span> <strong class="mono" id="hdrConflictCountD">0</strong></span>
+          </div>
+
+          <div class="palette-dots desktop-palettes" role="group" aria-label="Palette">
+            <button class="pal-dot active" type="button" data-palette="studio" title="Studio"></button>
+            <button class="pal-dot" type="button" data-palette="graphite" title="Graphite"></button>
+            <button class="pal-dot" type="button" data-palette="pine" title="Pine"></button>
+            <button class="pal-dot" type="button" data-palette="ink" title="High Contrast"></button>
+          </div>
+
+          <button id="langToggle" class="ctrl-btn" type="button" aria-label="Switch language">EN</button>
+          <button id="themeToggle" class="ctrl-btn icon-only" type="button" aria-label="切換深淺色主題" title="切換主題">
+            <span id="themeIcon" class="icon-slot" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="header-subbar">
+        <div class="header-stats">
+          <span class="stat-item"><strong class="mono" id="hdrTotal">0</strong> <span data-i18n="creditsUnit">學分</span></span>
+          <span class="stat-sep">·</span>
+          <span class="stat-item"><span class="cat-sq req"></span><span id="hdrReq">0</span></span>
+          <span class="stat-item"><span class="cat-sq elec"></span><span id="hdrElec">0</span></span>
+          <span class="stat-item"><span class="cat-sq gened"></span><span id="hdrGened">0</span></span>
+          <span id="hdrConflict" class="stat-conflict hidden"><span data-i18n="conflict">衝堂</span> <strong class="mono" id="hdrConflictCount">0</strong></span>
+        </div>
+        <div class="palette-dots" id="hdrPalettes" role="group" aria-label="Palette">
+          <button class="pal-dot active" type="button" data-palette="studio" title="Studio"></button>
+          <button class="pal-dot" type="button" data-palette="graphite" title="Graphite"></button>
+          <button class="pal-dot" type="button" data-palette="pine" title="Pine"></button>
+          <button class="pal-dot" type="button" data-palette="ink" title="High Contrast"></button>
+        </div>
+      </div>
+    </header>
+
+    <main id="mainContent" class="app-main">
+      <!-- Tab 1: Schedule -->
+      <section id="tab-schedule" class="tab-panel active" aria-label="我的課表">
+        <div class="schedule-toolbar">
+          <div class="segmented" role="tablist" aria-label="檢視模式">
+            <button id="btnViewWeek" class="seg-btn active" type="button" data-view="week">整週</button>
+            <button id="btnViewDay" class="seg-btn" type="button" data-view="day">單日</button>
+          </div>
+          <div class="toolbar-right">
+            <div class="legend-inline" aria-hidden="true">
+              <span class="legend-item"><span class="cat-sq req"></span><span data-i18n="catReq">必修</span></span>
+              <span class="legend-item"><span class="cat-sq elec"></span><span data-i18n="catElec">選修</span></span>
+              <span class="legend-item"><span class="cat-sq gened"></span><span data-i18n="catGened">通識</span></span>
+              <span class="legend-item"><span class="cat-sq ext"></span><span data-i18n="catExt">跨校/進修</span></span>
+            </div>
+            <button id="openAutoSchedBtn" class="btn btn-primary btn-sm" type="button">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="14" y2="12"/><line x1="4" y1="18" x2="17" y2="18"/><circle cx="18" cy="12" r="2"/><circle cx="19.5" cy="18" r="1.5"/></svg>
+              <span>自動排課</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="scheduleConflictBanner" class="alert-bar danger hidden" role="alert"></div>
+
+        <div id="weekView" class="week-surface">
+          <div id="weekGrid" class="week-grid"></div>
+        </div>
+
+        <div id="dayView" class="hidden">
+          <div id="dayPills" class="day-tabs" role="tablist" aria-label="選擇星期"></div>
+          <div id="dayHeader" class="day-section-head"></div>
+          <div id="daySwipeArea" class="agenda-list"></div>
+          <p class="swipe-hint">左右滑動切換週一至週五 · 點列可記甜度與作業備註</p>
+        </div>
+      </section>
+
+      <!-- Tab 2: Browse Courses -->
+      <section id="tab-browse" class="tab-panel" aria-label="找課">
+        <div class="browse-controls">
+          <div class="search-row">
+            <span class="search-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            </span>
+            <input id="searchInput" type="search" placeholder="搜尋課名、課號、老師、教室、領域…" autocomplete="off" />
+            <button id="clearSearchBtn" class="clear-search hidden" type="button" aria-label="清除搜尋">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <div class="filter-bar">
+            <div class="chip-row" id="filterCategory">
+              <button class="chip active" type="button" data-val="all">全部分類</button>
+              <button class="chip" type="button" data-val="mydept">只看本系</button>
+              <button class="chip" type="button" data-val="myreq">本系必修</button>
+              <button class="chip" type="button" data-val="gened">通識／語文</button>
+              <button class="chip" type="button" data-val="taica">TAICA</button>
+              <button class="chip" type="button" data-val="ext">進修部</button>
+              <button class="chip" type="button" data-val="ntcu">跨校（中教大）</button>
+            </div>
+            <div class="chip-row" id="filterCollege">
+              <button class="chip active" type="button" data-val="all">全部學院</button>
+            </div>
+            <div class="select-grid">
+              <select id="filterDeptSelect" class="compact-select" aria-label="篩選系所或領域">
+                <option value="all">全部系所</option>
+              </select>
+              <select id="filterGradeSelect" class="compact-select" aria-label="篩選年級">
+                <option value="all">不限年級</option>
+                <option value="1">大一</option>
+                <option value="2">大二</option>
+                <option value="3">大三</option>
+                <option value="4">大四</option>
+                <option value="other">不分／高年級</option>
+              </select>
+            </div>
+            <div class="chip-row" id="filterDay">
+              <button class="chip active" type="button" data-val="all">不限日</button>
+              <button class="chip" type="button" data-val="1">一</button>
+              <button class="chip" type="button" data-val="2">二</button>
+              <button class="chip" type="button" data-val="3">三</button>
+              <button class="chip" type="button" data-val="4">四</button>
+              <button class="chip" type="button" data-val="5">五</button>
+            </div>
+            <div class="filter-subrow">
+              <div class="inline-chips" id="filterType">
+                <button class="chip active" type="button" data-val="all">全部</button>
+                <button class="chip" type="button" data-val="必修">必修</button>
+                <button class="chip" type="button" data-val="選修">選修</button>
+              </div>
+              <div class="switch-group">
+                <label class="switch-label">
+                  <input id="hideCompletedToggle" type="checkbox" />
+                  <span class="switch-ui"></span>
+                  <span>隱藏已修</span>
+                </label>
+                <label class="switch-label">
+                  <input id="hideConflictToggle" type="checkbox" />
+                  <span class="switch-ui"></span>
+                  <span>隱藏衝堂</span>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="browse-meta">
+            <span id="browseCount" class="mono">載入課程中…</span>
+            <button id="resetFiltersBtn" class="link-btn" type="button">重設篩選</button>
+          </div>
+        </div>
+
+        <div id="courseList" class="course-list"></div>
+        <div class="load-more-wrap">
+          <button id="loadMoreBtn" class="btn btn-secondary btn-block hidden" type="button">載入更多課程</button>
+        </div>
+      </section>
+
+      <!-- Tab 3: Credits & Tools -->
+      <section id="tab-credits" class="tab-panel" aria-label="學分統計與工具">
+        <div class="credits-container">
+          <div class="section-block hero-stats-block">
+            <div class="section-head">
+              <h2 data-i18n="creditsDistTitle">本學期學分分布</h2>
+              <span class="mono muted-meta">115-2</span>
+            </div>
+
+            <div class="kpi-strip kpi-four">
+              <div class="kpi-cell">
+                <span class="kpi-label" data-i18n="totalLabel">總學分</span>
+                <strong class="kpi-value mono" id="statTotal">0</strong>
+              </div>
+              <div class="kpi-cell">
+                <span class="kpi-label"><span class="cat-sq req"></span><span data-i18n="majorReqLabel">必修</span></span>
+                <strong class="kpi-value mono" id="statReq">0</strong>
+              </div>
+              <div class="kpi-cell">
+                <span class="kpi-label"><span class="cat-sq elec"></span><span data-i18n="majorElecLabel">選修</span></span>
+                <strong class="kpi-value mono" id="statElec">0</strong>
+              </div>
+              <div class="kpi-cell">
+                <span class="kpi-label"><span class="cat-sq gened"></span><span data-i18n="genedLabel">通識</span></span>
+                <strong class="kpi-value mono" id="statGened">0</strong>
+              </div>
+            </div>
+
+            <div id="creditBar" class="segmented-bar" aria-hidden="true">
+              <div class="seg-req" id="segReq" style="width:0%"></div>
+              <div class="seg-elec" id="segElec" style="width:0%"></div>
+              <div class="seg-gened" id="segGened" style="width:0%"></div>
+              <div class="seg-ext" id="segExt" style="width:0%"></div>
+            </div>
+
+            <div class="ratio-block">
+              <div class="ratio-label-row">
+                <span data-i18n="ratioLabel">跨校占比（中教大，一般原則 ≤ 1/3）</span>
+                <strong class="mono" id="ratioText">0%</strong>
+              </div>
+              <div class="progress-track">
+                <div id="ratioBar" class="progress-fill" style="width:0%"></div>
+                <div class="ratio-marker" style="left:33.33%" title="1/3"></div>
+              </div>
+            </div>
+
+            <div id="ruleWarnings" class="warnings-stack"></div>
+            <div id="creditsConflictList" class="warnings-stack"></div>
+          </div>
+
+          <div class="credits-grid">
+            <div class="section-block">
+              <div class="section-head">
+                <h2 data-i18n="takenTitle">已修課程清單（純本機）</h2>
+                <span id="takenCountBadge" class="mono muted-meta">0</span>
+              </div>
+              <p class="muted-note" data-i18n="takenNote">直接貼上教務系統表格或匯入檔案，系統只擷取「課程名稱」，立即丟棄數字與其他欄位，完全不經伺服器。</p>
+              <button id="openTakenBtn" class="btn btn-primary btn-block" type="button" style="margin-bottom:8px" data-i18n="takenPasteBtn">貼上／匯入已修課程</button>
+              <button id="clearAllBtn" class="btn btn-danger-outline btn-block" type="button" data-i18n="clearAll">清空目前課表</button>
+            </div>
+
+            <div class="section-block">
+              <div class="section-head">
+                <h2 data-i18n="backupTitle">行事曆與本機備份</h2>
+              </div>
+              <p class="muted-note" data-i18n="backupNote">可一鍵匯出 .ics 匯入 Google / Apple 行事曆，或用 JSON 備份（含系級、課表、已修清單與註記）。</p>
+              <button id="exportIcsBtn" class="btn btn-primary btn-block" type="button" style="margin-bottom:8px">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span data-i18n="exportIcs">匯出 .ics 行事曆</span>
+              </button>
+              <div class="btn-row">
+                <button id="exportBtn" class="btn btn-secondary" type="button">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span data-i18n="exportJson">匯出 JSON</span>
+                </button>
+                <label class="btn btn-secondary file-btn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                  <span data-i18n="importJson">匯入 JSON</span>
+                  <input id="importInput" type="file" accept="application/json,.json" hidden />
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h2 data-i18n="paletteTitle">介面配色</h2>
+            </div>
+            <div class="palette-grid" id="creditsPaletteGrid">
+              <button class="pal-card active" type="button" data-palette="studio"><span class="pal-swatch p-studio"></span><span data-i18n="palStudio">標準藍綠</span></button>
+              <button class="pal-card" type="button" data-palette="graphite"><span class="pal-swatch p-graphite"></span><span data-i18n="palGraphite">石墨</span></button>
+              <button class="pal-card" type="button" data-palette="pine"><span class="pal-swatch p-pine"></span><span data-i18n="palPine">松林</span></button>
+              <button class="pal-card" type="button" data-palette="ink"><span class="pal-swatch p-ink"></span><span data-i18n="palInk">高對比墨</span></button>
+            </div>
+          </div>
+
+          <details class="section-block accordion" open>
+            <summary class="accordion-head">
+              <div class="accordion-title-wrap">
+                <span data-i18n="reqCheckTitle">本系 115-2 必修檢核</span>
+                <span id="reqCheckSub" class="accordion-sub mono">尚未設定系所</span>
+              </div>
+              <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </summary>
+            <div class="accordion-body">
+              <p class="muted-note" data-i18n="reqCheckNote">依目前設定的主修系所動態顯示當學期必修課，可直接勾選標記已修過。</p>
+              <div id="requiredChecklist" class="checklist"></div>
+            </div>
+          </details>
+
+          <div class="section-block">
+            <div class="section-head">
+              <h2 data-i18n="timelineTitle">115-2 選課重要時程</h2>
+            </div>
+            <ol id="timelineList" class="timeline-list"></ol>
+            <div class="source-links">
+              <a href="https://onepiece.nchu.edu.tw/cofsys/plsql/crseqry_home" target="_blank" rel="noopener noreferrer">中興課程查詢系統 ↗</a>
+              <a href="https://onepiece.nchu.edu.tw/cofsys/plsql/crseqry_gene2" target="_blank" rel="noopener noreferrer">中興通識查詢 ↗</a>
+              <a href="https://ecs.ntcu.edu.tw/pub/TchSchedule_Search.aspx" target="_blank" rel="noopener noreferrer">中教大開課查詢 ↗</a>
+            </div>
+            <p class="muted-note tiny">公開開課資料擷取於 2026-12-28；實際教室、名額、選課資格與跨校學分費請以各校最新公告為準。</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="主導覽">
+      <button class="nav-btn active" type="button" data-tab="schedule">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </span>
+        <span class="nav-label">課表</span>
+        <span id="navConflictDot" class="nav-dot hidden"></span>
+      </button>
+      <button class="nav-btn" type="button" data-tab="browse">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        </span>
+        <span class="nav-label">找課</span>
+      </button>
+      <button class="nav-btn" type="button" data-tab="credits">
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        </span>
+        <span class="nav-label">學分</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Student ID / Profile Sheet -->
+  <div id="profileBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="profileTitle">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div class="auto-head">
+        <div>
+          <h2 id="profileTitle" class="sheet-title">設定系所與年級</h2>
+          <p class="muted-note" style="margin:2px 0 0">純本機解析，不保存學號數字、不上傳任何伺服器</p>
+        </div>
+        <button id="closeProfileBtn" class="ctrl-btn icon-only" type="button" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="auto-form">
+        <div class="auto-group">
+          <label class="auto-label" for="sidInput">輸入中興學號前 7 碼（自動辨識系所與年級）</label>
+          <input id="sidInput" class="text-input mono" type="text" inputmode="numeric" maxlength="7" placeholder="例如 4114056" autocomplete="off" />
+          <div id="sidMsg" class="sid-msg">學士班前 7 碼：4 ＋ 3 碼入學學年 ＋ 3 碼系所代碼</div>
+        </div>
+
+        <div id="sidSplitGroup" class="auto-group hidden">
+          <span class="auto-label">該系有分組／A、B 班，請點選你的班別</span>
+          <div id="sidSplitBtns" class="chip-row"></div>
+        </div>
+
+        <div class="auto-group">
+          <span class="auto-label">或直接手動選擇系所與年級（含 4 碼學位學程與進修部）</span>
+          <div class="select-grid">
+            <select id="profileDeptSelect" class="compact-select" aria-label="主修系所">
+              <option value="">— 未指定 —</option>
+            </select>
+            <select id="profileGradeSelect" class="compact-select" aria-label="年級">
+              <option value="0">不限年級</option>
+              <option value="1">大一</option>
+              <option value="2">大二</option>
+              <option value="3">大三</option>
+              <option value="4">大四</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="btn-row" style="margin-top:4px">
+          <button id="saveProfileBtn" class="btn btn-primary" type="button">儲存並套用</button>
+          <button id="clearProfileBtn" class="btn btn-secondary" type="button">清除設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Taken Courses Importer Sheet -->
+  <div id="takenBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="takenTitle">
+    <div class="sheet auto-sheet">
+      <div class="sheet-handle"></div>
+      <div class="auto-head">
+        <div>
+          <h2 id="takenTitle" class="sheet-title">已修課程管理</h2>
+          <p class="muted-note" style="margin:2px 0 0">僅擷取並保存「課程名稱」於本機瀏覽器，用於自動避重與排課跳過</p>
+        </div>
+        <button id="closeTakenBtn" class="ctrl-btn icon-only" type="button" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="auto-form">
+        <div class="auto-group">
+          <label class="auto-label" for="takenPasteArea">貼上教務系統表格或一行一課名（或匯入 .txt / .csv / .json）</label>
+          <textarea id="takenPasteArea" class="note-textarea" style="min-height:96px" placeholder="可直接全選複製教務系統「歷年／畢審」表格貼上，或直接輸入課名（每行一門）。系統只取課名，自動丟棄其他欄位。"></textarea>
+          <div class="btn-row">
+            <button id="parseTakenBtn" class="btn btn-primary" type="button">解析並預覽課名</button>
+            <label class="btn btn-secondary file-btn">
+              <span>匯入檔案</span>
+              <input id="takenFileInput" type="file" accept=".txt,.csv,.json,text/plain,text/csv,application/json" hidden />
+            </label>
+          </div>
+        </div>
+
+        <div id="takenPreviewBox" class="taken-preview hidden">
+          <div class="section-head" style="margin-bottom:8px">
+            <span class="auto-label" id="takenPreviewLabel">擷取結果</span>
+            <button id="confirmTakenBtn" class="btn btn-primary btn-sm" type="button">加入清單</button>
+          </div>
+          <div id="takenPreviewChips" class="completed-list"></div>
+        </div>
+
+        <div class="auto-group">
+          <span class="auto-label">手動新增單門課名</span>
+          <div class="detail-actions">
+            <input id="takenSingleInput" class="text-input" type="text" placeholder="輸入課名後按新增" />
+            <button id="addSingleTakenBtn" class="btn btn-secondary" type="button">新增</button>
+          </div>
+        </div>
+
+        <div class="auto-group">
+          <div class="section-head" style="margin-bottom:6px">
+            <span class="auto-label">目前已記錄的已修課程（<span id="takenModalCount" class="mono">0</span> 門）</span>
+            <button id="clearTakenBtn" class="link-btn" type="button" style="color:var(--danger-ink)">全部清空</button>
+          </div>
+          <div id="takenSavedChips" class="completed-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail Sheet / Modal -->
+  <div id="detailBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+    <div class="sheet">
+      <div class="sheet-handle"></div>
+      <div id="detailBody"></div>
+    </div>
+  </div>
+
+  <!-- Auto Scheduler Sheet / Modal -->
+  <div id="autoBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="autoTitle">
+    <div class="sheet auto-sheet">
+      <div class="sheet-handle"></div>
+      <div class="auto-head">
+        <div>
+          <h2 id="autoTitle" class="sheet-title">自動排課</h2>
+          <p class="muted-note" style="margin:2px 0 0" data-i18n="autoSub">純本機 BigInt 位元遮罩演算 · 本系必選修優先</p>
+        </div>
+        <button id="closeAutoBtn" class="ctrl-btn icon-only" type="button" aria-label="關閉">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="auto-form">
+        <div class="auto-quick-bar">
+          <button id="autoOpenProfileBtn" class="link-btn" type="button">學號 7 碼辨識系級</button>
+          <span class="stat-sep">·</span>
+          <button id="autoOpenTakenBtn" class="link-btn" type="button">管理已修課程（<span id="autoTakenCount" class="mono">0</span> 門）</button>
+        </div>
+
+        <div class="auto-group">
+          <span class="auto-label" data-i18n="autoAlgoLabel">排課演算法</span>
+          <div id="autoAlgo" class="chip-row">
+            <button class="chip active" type="button" data-val="beam" data-i18n="algoBeam">束搜尋 Beam</button>
+            <button class="chip" type="button" data-val="csp" data-i18n="algoCsp">必修回溯 CSP</button>
+            <button class="chip" type="button" data-val="greedy" data-i18n="algoGreedy">快速貪婪 Greedy</button>
+          </div>
+        </div>
+
+        <div class="auto-group">
+          <span class="auto-label" data-i18n="autoMajorLabel">主修系所與年級（第 1 層必選修優先）</span>
+          <div class="select-grid">
+            <select id="autoMajorDept" class="compact-select" aria-label="主修系所">
+              <option value="">不指定（依通識與選修排）</option>
+            </select>
+            <select id="autoMajorGrade" class="compact-select" aria-label="年級">
+              <option value="0">不限年級</option>
+              <option value="1">大一</option>
+              <option value="2">大二</option>
+              <option value="3">大三</option>
+              <option value="4">大四</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="auto-group">
+          <span class="auto-label" data-i18n="autoCreditsLabel">目標學分</span>
+          <div id="autoCredits" class="chip-row">
+            <button class="chip mono" type="button" data-val="12">12</button>
+            <button class="chip mono" type="button" data-val="15">15</button>
+            <button class="chip mono active" type="button" data-val="18">18</button>
+            <button class="chip mono" type="button" data-val="21">21</button>
+            <button class="chip mono" type="button" data-val="24">24</button>
+          </div>
+        </div>
+
+        <div class="auto-group">
+          <span class="auto-label" data-i18n="autoGenedLabel">通識納入偏好（補在系上必選修之後）</span>
+          <div id="autoGenedMode" class="chip-row">
+            <button class="chip" type="button" data-val="none" data-i18n="genedNone">不自動排通識</button>
+            <button class="chip active" type="button" data-val="fill1" data-i18n="genedFill1">最多補 1 門</button>
+            <button class="chip" type="button" data-val="fill2" data-i18n="genedFill2">最多補 2 門</button>
+          </div>
+        </div>
+
+        <div class="auto-group" id="autoGenedAreasGroup">
+          <span class="auto-label" data-i18n="autoGenedAreasLabel">優先通識領域（不選則不限領域）</span>
+          <div id="autoGenedAreas" class="chip-row wrap-chips">
+            <button class="chip" type="button" data-val="E">人文</button>
+            <button class="chip" type="button" data-val="F">社會</button>
+            <button class="chip" type="button" data-val="G">自然</button>
+            <button class="chip" type="button" data-val="K">統合</button>
+            <button class="chip" type="button" data-val="M">核心素養</button>
+            <button class="chip" type="button" data-val="L">資訊素養</button>
+            <button class="chip" type="button" data-val="3">敘事／國文</button>
+            <button class="chip" type="button" data-val="N">外國語文</button>
+          </div>
+        </div>
+
+        <div class="auto-group">
+          <span class="auto-label" data-i18n="autoBandsLabel">允許時段（複選）</span>
+          <div id="autoBands" class="chip-row">
+            <button class="chip active" type="button" data-val="morning">上午</button>
+            <button class="chip active" type="button" data-val="afternoon">下午</button>
+            <button class="chip active" type="button" data-val="evening">晚上</button>
+          </div>
+        </div>
+
+        <div class="auto-group">
+          <span class="auto-label" data-i18n="autoAvoidLabel">避開（選填）</span>
+          <div id="autoAvoid" class="chip-row">
+            <button class="chip" type="button" data-val="early8">避早八</button>
+            <button class="chip" type="button" data-val="day1">避週一</button>
+            <button class="chip" type="button" data-val="day5">避週五</button>
+          </div>
+        </div>
+
+        <div class="auto-switches">
+          <label class="switch-label">
+            <input id="autoExcludeDone" type="checkbox" checked />
+            <span class="switch-ui"></span>
+            <span data-i18n="swDone">自動跳過已修課程清單</span>
+          </label>
+          <label class="switch-label">
+            <input id="autoKeepCurrent" type="checkbox" />
+            <span class="switch-ui"></span>
+            <span data-i18n="swKeep">保留目前已選課程並往上補</span>
+          </label>
+          <label class="switch-label">
+            <input id="autoIncludeTaica" type="checkbox" />
+            <span class="switch-ui"></span>
+            <span data-i18n="swIncludeTaica">納入 TAICA 跨校聯盟</span>
+          </label>
+          <label class="switch-label">
+            <input id="autoIncludeNtcu" type="checkbox" />
+            <span class="switch-ui"></span>
+            <span data-i18n="swIncludeNtcu">納入中教大跨校選修</span>
+          </label>
+          <label class="switch-label">
+            <input id="autoIncludeExt" type="checkbox" />
+            <span class="switch-ui"></span>
+            <span data-i18n="swIncludeExt">納入進修部（N01G）</span>
+          </label>
+          <label class="switch-label">
+            <input id="autoTransitBuffer" type="checkbox" checked />
+            <span class="switch-ui"></span>
+            <span data-i18n="swTransit">跨校 ≥ 30 分鐘通勤緩衝</span>
+          </label>
+        </div>
+
+        <div class="btn-row" style="margin-top:4px">
+          <button id="runAutoBtn" class="btn btn-primary" type="button">產生課表方案</button>
+          <button id="rerollAutoBtn" class="btn btn-secondary" type="button">換一批</button>
+        </div>
+      </div>
+
+      <div id="autoResults" class="auto-results"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./js/storage.js"></script>
+  <script src="./js/student-id.js"></script>
+  <script src="./js/taken-parser.js"></script>
+  <script src="./js/i18n.js"></script>
+  <script src="./js/schedule.js"></script>
+  <script src="./js/scheduler.js"></script>
+  <script src="./js/ics.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

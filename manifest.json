@@ -1,0 +1,18 @@
+{
+  "name": "興大課表規劃 · NCHU 115-2",
+  "short_name": "興大課表",
+  "description": "中興大學全校學士班與通識課表規劃工具（純本機解析學號前 7 碼與已修課程，零個資上傳）",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
