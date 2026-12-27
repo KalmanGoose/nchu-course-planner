@@ -21,6 +21,7 @@
 
   function normalizeTitle(str) {
     return String(str || "")
+      .normalize("NFKC")
       .replace(/（/g, "(")
       .replace(/）/g, ")")
       .trim()
@@ -30,7 +31,7 @@
   }
 
   function cleanCourseTitle(tok) {
-    let s = String(tok || "").trim();
+    let s = String(tok || "").normalize("NFKC").trim();
     // Strip trailing English subtitle when pasted together with Chinese title (e.g. "企業倫理 Business Ethics")
     const bi = s.match(/^([\u4e00-\u9fff0-9A-Za-z()（）「」『』·・:：／/\-\s]+?)\s+([A-Za-z][A-Za-z0-9\s,&'\-:()（）./]+)$/);
     if (bi && /[\u4e00-\u9fff]/.test(bi[1])) {
@@ -187,10 +188,11 @@
   }
 
   function parseTakenText(raw, catalogCourses) {
-    const text = String(raw || "").trim();
+    const text = String(raw || "").normalize("NFKC").trim();
     if (!text) {
       return { passed: [], failedCount: 0, totals: summarizeItems([]), format: "empty" };
     }
+    const looksLikeNchuTranscript = /TRANSCRIPT OF ACADEMIC RECORD|學年度\s*第\s*[12]\s*學期|cportal\.nchu\.edu\.tw/i.test(text);
 
     // JSON input support (our backup format or plain array)
     if (text.startsWith("[") || text.startsWith("{")) {
@@ -235,9 +237,20 @@
 
     const lines = text.split(/\r?\n/);
     const passed = [];
-    const seen = new Set();
+    const seenIdx = new Map();
     let failedCount = 0;
     let historyHits = 0;
+
+    function recordPassed(name, cat, credits, allowSumSameTitle) {
+      const norm = normalizeTitle(name);
+      if (!seenIdx.has(norm)) {
+        seenIdx.set(norm, passed.length);
+        passed.push({ name, cat, credits });
+      } else if (allowSumSameTitle && credits > 0) {
+        // Full-year two-semester courses (e.g. 大學國文 / 微積分) accumulate passed credits
+        passed[seenIdx.get(norm)].credits += credits;
+      }
+    }
 
     for (let li = 0; li < lines.length; li++) {
       const line = lines[li].trim();
@@ -260,11 +273,7 @@
             failedCount += 1;
             continue;
           }
-          const norm = normalizeTitle(hHit.name);
-          if (!seen.has(norm)) {
-            seen.add(norm);
-            passed.push({ name: hHit.name, cat: hHit.cat, credits: hHit.credits });
-          }
+          recordPassed(hHit.name, hHit.cat, hHit.credits, true);
           continue;
         }
       }
@@ -277,16 +286,12 @@
           failedCount += 1;
           continue;
         }
-        const norm = normalizeTitle(flatHit.name);
-        if (!seen.has(norm)) {
-          seen.add(norm);
-          passed.push({ name: flatHit.name, cat: flatHit.cat, credits: flatHit.credits });
-        }
+        recordPassed(flatHit.name, flatHit.cat, flatHit.credits, true);
         continue;
       }
 
-      // 3) Fallback only if no 9-col history rows were matched (e.g. plain course list or graduation-check table)
-      if (historyHits === 0) {
+      // 3) Fallback only if no 9-col history rows were matched AND input is not a raw multi-line portal dump
+      if (historyHits === 0 && !looksLikeNchuTranscript) {
         if (cols && cols.length >= 2) {
           if (cols.some((x) => /^(序號|總計|合計|選課號碼)$/.test(x))) continue;
           let picked = "";
@@ -306,17 +311,15 @@
               }
             }
           }
-          if (picked && !seen.has(normalizeTitle(picked))) {
-            seen.add(normalizeTitle(picked));
+          if (picked) {
             const catItem = catalogMap.get(normalizeTitle(picked));
-            passed.push({ name: picked, cat: "other", credits: catItem ? Number(catItem.credits) || 0 : 0 });
+            recordPassed(picked, "other", catItem ? Number(catItem.credits) || 0 : 0, false);
           }
         } else {
           const cleaned = cleanCourseTitle(line.replace(/^\s*(?:\d+[.、)\]]|[-*•·])\s*/, ""));
-          if (looksLikeCourseName(cleaned) && !seen.has(normalizeTitle(cleaned))) {
-            seen.add(normalizeTitle(cleaned));
+          if (looksLikeCourseName(cleaned)) {
             const catItem = catalogMap.get(normalizeTitle(cleaned));
-            passed.push({ name: cleaned, cat: "other", credits: catItem ? Number(catItem.credits) || 0 : 0 });
+            recordPassed(cleaned, "other", catItem ? Number(catItem.credits) || 0 : 0, false);
           }
         }
       }
@@ -359,30 +362,150 @@
     return pdfJsPromise;
   }
 
-  /* Extract text lines grouped by Y coordinate strictly in browser memory (never uploads file) */
+  /* Geometry-aware table extraction strictly in browser memory (never uploads file).
+   * Anchors on the 9-column header ("科目名稱" row) and leftmost 4-digit course codes so
+   * multi-line wrapped Chinese titles & English subtitles reassemble cleanly with zero header noise.
+   */
   async function extractPdfTextLines(file) {
     const pdfjsLib = await loadPdfJs();
     const buf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
-    const allLines = [];
+    const tsvRows = [];
+    const fallbackLines = [];
+    let colBounds = null;
+
+    const joinCol = (arr) =>
+      arr
+        .slice()
+        .sort((a, b) => Math.round(b.y / 3) - Math.round(a.y / 3) || a.x - b.x)
+        .map((t) => t.s)
+        .join(" ")
+        .trim();
+
+    const joinNameCol = (arr) => {
+      const sorted = arr
+        .slice()
+        .sort((a, b) => Math.round(b.y / 3) - Math.round(a.y / 3) || a.x - b.x);
+      const cjkParts = sorted.filter((t) => /[\u4e00-\u9fff]/.test(t.s)).map((t) => t.s);
+      if (!cjkParts.length) return joinCol(arr);
+      let title = "";
+      for (let part of cjkParts) {
+        part = part.replace(/\s*[A-Za-z][A-Za-z0-9\s,&'\-:()./]*$/, "").trim();
+        if (!part) continue;
+        if (title && /[\u4e00-\u9fff()（）]$/.test(title) && /^[\u4e00-\u9fff()（）]/.test(part)) {
+          title += part;
+        } else {
+          title = `${title} ${part}`.trim();
+        }
+      }
+      return title;
+    };
 
     for (let p = 1; p <= pdf.numPages; p++) {
       const page = await pdf.getPage(p);
       const tc = await page.getTextContent();
-      const rows = new Map();
+      const items = [];
       for (const item of tc.items) {
-        if (!item.str || !item.str.trim()) continue;
-        const y = Math.round(item.transform[5] / 4) * 4;
-        if (!rows.has(y)) rows.set(y, []);
-        rows.get(y).push({ x: item.transform[4], str: item.str.trim() });
+        const s = String(item.str || "").normalize("NFKC").trim();
+        if (!s) continue;
+        items.push({ x: item.transform[4], y: item.transform[5], s });
       }
-      const ys = Array.from(rows.keys()).sort((a, b) => b - a);
-      for (const y of ys) {
-        const segs = rows.get(y).sort((a, b) => a.x - b.x);
-        allLines.push(segs.map((s) => s.str).join("\t"));
+      if (!items.length) continue;
+
+      // Also collect simple Y-grouped fallback lines in case PDF is a non-NCHU format
+      const yMap = new Map();
+      for (const it of items) {
+        const yk = Math.round(it.y / 4) * 4;
+        if (!yMap.has(yk)) yMap.set(yk, []);
+        yMap.get(yk).push(it);
+      }
+      Array.from(yMap.keys())
+        .sort((a, b) => b - a)
+        .forEach((yk) => {
+          const segs = yMap.get(yk).sort((a, b) => a.x - b.x);
+          fallbackLines.push(segs.map((x) => x.s).join("\t"));
+        });
+
+      // Detect NCHU 9-column header anchored strictly around "科目名稱" Y coordinate
+      const nameHdr = items.find((it) => it.s === "科目名稱");
+      if (nameHdr) {
+        const hy = nameHdr.y;
+        const hItems = items.filter((it) => Math.abs(it.y - hy) <= 28);
+        const hm = {};
+        const setMin = (k, x) => {
+          hm[k] = hm[k] === undefined ? x : Math.min(hm[k], x);
+        };
+        for (const it of hItems) {
+          if (it.s === "選課" || it.s === "號碼") setMin("code", it.x);
+          else if (it.s === "課程別" || it.s === "Category") setMin("cat", it.x);
+          else if (it.s === "科目名稱") setMin("name", it.x);
+          else if (it.s === "課程分類" || it.s === "Classify") setMin("classify", it.x);
+          else if (it.s === "開課系所" || it.s === "Offered") setMin("dept", it.x);
+          else if (it.s === "學分" || it.s === "Credits") setMin("credits", it.x);
+          else if (it.s === "Score" || /成/.test(it.s)) setMin("score", it.x);
+          else if (it.s === "等" || it.s === "GPA") setMin("gpa", it.x);
+          else if (it.s === "EMI") setMin("emi", it.x);
+        }
+        if (Object.keys(hm).length >= 7) {
+          colBounds = Object.entries(hm).sort((a, b) => a[1] - b[1]);
+        }
+      }
+
+      if (!colBounds) continue;
+      const xs = Object.fromEntries(colBounds);
+      const catBoundary = ((xs.code || 30) + (xs.cat || 80)) / 2;
+      const anchors = items
+        .filter((it) => it.x < catBoundary && /^\d{4}$/.test(it.s))
+        .sort((a, b) => b.y - a.y);
+      const stoppers = items
+        .filter((it) => /學年度\s*第|學期總分|修習學分|實得學分|第\d+頁|https?:\/\/|科目名稱/.test(it.s))
+        .map((it) => it.y);
+
+      const cutoffs = [];
+      for (let i = 0; i < colBounds.length - 1; i++) {
+        cutoffs.push([colBounds[i][0], (colBounds[i][1] + colBounds[i + 1][1]) / 2]);
+      }
+      cutoffs.push([colBounds[colBounds.length - 1][0], 99999]);
+
+      for (let idx = 0; idx < anchors.length; idx++) {
+        const ay = anchors[idx].y;
+        const code = anchors[idx].s;
+        let yTop = idx > 0 ? (anchors[idx - 1].y + ay) / 2 : ay + 45;
+        let yBot = idx + 1 < anchors.length ? (ay + anchors[idx + 1].y) / 2 : ay - 45;
+        for (const sy of stoppers) {
+          if (ay < sy && sy < yTop) yTop = sy - 2;
+          if (yBot < sy && sy < ay) yBot = sy + 2;
+        }
+        yTop = Math.min(yTop, ay + 42);
+        yBot = Math.max(yBot, ay - 42);
+
+        const cols = {};
+        for (const [cname] of colBounds) cols[cname] = [];
+        for (const it of items) {
+          if (it.y < yBot || it.y > yTop) continue;
+          for (const [cname, rightX] of cutoffs) {
+            if (it.x < rightX) {
+              cols[cname].push(it);
+              break;
+            }
+          }
+        }
+        const row = [
+          code,
+          joinCol(cols.cat || []),
+          joinNameCol(cols.name || []),
+          joinCol(cols.classify || []),
+          joinCol(cols.dept || []),
+          joinCol(cols.credits || []),
+          joinCol(cols.score || []),
+          joinCol(cols.gpa || []),
+          joinCol(cols.emi || []),
+        ];
+        tsvRows.push(row.join("\t"));
       }
     }
-    return allLines.join("\n").trim();
+
+    return (tsvRows.length > 0 ? tsvRows : fallbackLines).join("\n").trim();
   }
 
   global.TakenCourseParser = {

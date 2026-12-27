@@ -1,5 +1,5 @@
 /* Network-First Service Worker for nchu-course-planner */
-const CACHE_NAME = "nchu-course-planner-1152-v2";
+const CACHE_NAME = "nchu-course-planner-1152-v3";
 const ASSETS = [
   "./",
   "./index.html",

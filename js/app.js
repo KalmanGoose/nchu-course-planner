@@ -1917,7 +1917,7 @@
     applyLanguage();
     wireEvents();
     try {
-      const ver = "20261228-nchu-v2";
+      const ver = "20261228-nchu-v3";
       const [periodsRes, nchuRes, ntcuRes] = await Promise.all([
         fetch(`./data/periods.json?v=${ver}`, { cache: "no-store" }),
         fetch(`./data/nchu-1152-courses.json?v=${ver}`, { cache: "no-store" }),
