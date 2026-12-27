@@ -277,6 +277,15 @@
             <div id="creditsConflictList" class="warnings-stack"></div>
           </div>
 
+          <div class="section-block" id="genedRulesBlock">
+            <div class="section-head">
+              <h2>中興通識畢業門檻檢核（110 學年後）</h2>
+              <span id="genedTotalBadge" class="mono muted-meta">0 / 28 學分</span>
+            </div>
+            <p class="muted-note">依中興大學通識教育中心 110+ 規定（合計 28 學分）；未達標領域會自動優先納入「自動排課」。各系總畢業學分依各系規定不同，請於上方自行調整。</p>
+            <div id="genedGrid" class="gened-grid"></div>
+          </div>
+
           <div class="credits-grid">
             <div class="section-block">
               <div class="section-head">
@@ -497,7 +506,7 @@
       <div class="auto-head">
         <div>
           <h2 id="autoTitle" class="sheet-title">自動排課</h2>
-          <p class="muted-note" style="margin:2px 0 0" data-i18n="autoSub">純本機 BigInt 位元遮罩演算 · 本系必選修優先</p>
+          <p class="muted-note" style="margin:2px 0 0" data-i18n="autoSub">僅排本系 115-2 當學期必選修＋缺修通識，絕不亂塞外系課</p>
         </div>
         <button id="closeAutoBtn" class="ctrl-btn icon-only" type="button" aria-label="關閉">
           <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -598,6 +607,11 @@
             <input id="autoKeepCurrent" type="checkbox" />
             <span class="switch-ui"></span>
             <span data-i18n="swKeep">保留目前已選課程並往上補</span>
+          </label>
+          <label class="switch-label">
+            <input id="autoIncludeOtherDepts" type="checkbox" />
+            <span class="switch-ui"></span>
+            <span>允許補外系選修（預設僅排本系＋通識）</span>
           </label>
           <label class="switch-label">
             <input id="autoIncludeTaica" type="checkbox" />

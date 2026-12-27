@@ -567,6 +567,8 @@
       genedMode,
       maxGened: genedMode === "fill2" ? 2 : genedMode === "fill1" ? 1 : 0,
       genedAreas: Array.isArray(rawOpts.genedAreas) ? rawOpts.genedAreas : [],
+      missingGenedAreas: Array.isArray(rawOpts.missingGenedAreas) ? rawOpts.missingGenedAreas : [],
+      includeOtherDepts: Boolean(rawOpts.includeOtherDepts),
       includeTaica: Boolean(rawOpts.includeTaica),
       includeNtcu: Boolean(rawOpts.includeNtcu),
       includeExt: Boolean(rawOpts.includeExt),
@@ -615,17 +617,27 @@
       : [];
     const majorElecIds = new Set(majorElec.map((c) => c.id));
 
+    const effectiveWantedGened =
+      opts.genedAreas.length > 0 ? opts.genedAreas : opts.missingGenedAreas;
+    opts.genedAreas = effectiveWantedGened;
+
     const gened =
       opts.maxGened > 0
         ? allowedPool.filter(
-            (c) => !majorElecIds.has(c.id) && isGenEdCourse(c) && matchesGenedAreas(c, opts.genedAreas)
+            (c) => !majorElecIds.has(c.id) && isGenEdCourse(c) && (effectiveWantedGened.length === 0 || matchesGenedAreas(c, effectiveWantedGened))
           )
         : [];
     const genedIds = new Set(gened.map((c) => c.id));
 
-    const other = allowedPool.filter(
-      (c) => !majorElecIds.has(c.id) && !genedIds.has(c.id) && !isGenEdCourse(c)
-    );
+    // Only pull non-major outside courses if no major is specified OR user explicitly enabled outside/cross/ext/taica
+    const other = allowedPool.filter((c) => {
+      if (majorElecIds.has(c.id) || genedIds.has(c.id) || isGenEdCourse(c)) return false;
+      if (!opts.majorDept) return true;
+      if (c.category === "ntcu" || c.school === "ntcu") return opts.includeNtcu;
+      if (c.category === "taica") return opts.includeTaica;
+      if (c.category === "ext") return opts.includeExt;
+      return opts.includeOtherDepts;
+    });
 
     const tiers = { majorElec, gened, other };
     const rng = mulberry32(1152029 + opts.seedOffset * 7919);

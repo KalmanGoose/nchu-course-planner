@@ -60,11 +60,24 @@
     return cjk >= 2 || eng >= 4;
   }
 
+  function detectGenedArea(classifyToken, name) {
+    const s = `${classifyToken || ""} ${name || ""}`;
+    if (/敘事表達|大學國文|本國語文/.test(s)) return "3";
+    if (/外國語文|大一英文|學術英文|英語溝通|進階英文/.test(s)) return "N";
+    if (/資訊素養/.test(s)) return "L";
+    if (/核心素養/.test(s)) return "M";
+    if (/人文/.test(classifyToken || "")) return "E";
+    if (/社會/.test(classifyToken || "")) return "F";
+    if (/自然/.test(classifyToken || "")) return "G";
+    if (/統合/.test(classifyToken || "")) return "K";
+    return "";
+  }
+
   function mapCategory(catToken, classifyToken, name) {
     const ct = `${catToken || ""} ${classifyToken || ""}`;
     if (/體|P\.E\.|Physical Education/i.test(ct)) return "pe";
-    if (/通|人文|社會|自然|統合|核心素養|資訊素養|敘事表達|G\.E\./i.test(ct)) return "gened";
     if (/^體育/.test(name || "") && !/原理/.test(name || "")) return "pe";
+    if (detectGenedArea(classifyToken, name) || /通|G\.E\./i.test(catToken || "")) return "gened";
     if (/必|Req/i.test(catToken || "")) return "req";
     if (/選|Elec/i.test(catToken || "")) return "elec";
     return "other";
@@ -149,6 +162,7 @@
     return {
       name,
       cat: mapCategory(catTok, classify, name),
+      geArea: detectGenedArea(classify, name),
       credits,
       passed: passEval !== false,
       hasScore: passEval !== null,
@@ -169,7 +183,6 @@
     const scoreTok = m[5];
     const gpaTok = m[6] || "";
     if (credits > 12) return null;
-    // Strip trailing dept & classify tokens from `middle`
     middle = middle
       .replace(/\s+(?:—|–|-)\s+\S+.*$/, "")
       .replace(/\s+(?:體育|人文|社會|自然|統合|核心素養|資訊素養|校際選課)\b.*$/, "")
@@ -181,6 +194,7 @@
     return {
       name,
       cat: mapCategory(catTok, m[3], name),
+      geArea: detectGenedArea(m[3], name),
       credits,
       passed: passEval !== false,
       hasScore: passEval !== null,
@@ -241,14 +255,16 @@
     let failedCount = 0;
     let historyHits = 0;
 
-    function recordPassed(name, cat, credits, allowSumSameTitle) {
+    function recordPassed(name, cat, credits, allowSumSameTitle, geArea) {
       const norm = normalizeTitle(name);
       if (!seenIdx.has(norm)) {
         seenIdx.set(norm, passed.length);
-        passed.push({ name, cat, credits });
+        passed.push({ name, cat, credits, geArea: geArea || "" });
       } else if (allowSumSameTitle && credits > 0) {
-        // Full-year two-semester courses (e.g. 大學國文 / 微積分) accumulate passed credits
         passed[seenIdx.get(norm)].credits += credits;
+        if (geArea && !passed[seenIdx.get(norm)].geArea) {
+          passed[seenIdx.get(norm)].geArea = geArea;
+        }
       }
     }
 
@@ -273,7 +289,7 @@
             failedCount += 1;
             continue;
           }
-          recordPassed(hHit.name, hHit.cat, hHit.credits, true);
+          recordPassed(hHit.name, hHit.cat, hHit.credits, true, hHit.geArea);
           continue;
         }
       }
@@ -286,7 +302,7 @@
           failedCount += 1;
           continue;
         }
-        recordPassed(flatHit.name, flatHit.cat, flatHit.credits, true);
+        recordPassed(flatHit.name, flatHit.cat, flatHit.credits, true, flatHit.geArea);
         continue;
       }
 
@@ -510,6 +526,7 @@
 
   global.TakenCourseParser = {
     normalizeTitle,
+    detectGenedArea,
     summarizeItems,
     parseTakenText,
     extractPdfTextLines,

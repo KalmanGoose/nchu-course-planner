@@ -794,6 +794,7 @@
     setW("segExt", summary.ext);
 
     renderGraduationProgress(summary);
+    renderGenedChecklist(selected);
 
     document.getElementById("ruleWarnings").innerHTML = summary.warnings
       .map(
@@ -895,6 +896,73 @@
     if (tIn && document.activeElement !== tIn) tIn.value = String(target);
     if (pIn && document.activeElement !== pIn) pIn.value = hasManual ? String(goal.manualPassedCredits) : "";
     if (sIn && document.activeElement !== sIn) sIn.value = goal.remainingSemesters ? String(goal.remainingSemesters) : "";
+  }
+
+  function computeGenedProgress(selected) {
+    // Official NCHU 110+ Gen-Ed 28-credit structure
+    const done = { E: 0, F: 0, G: 0, K: 0, M: 0, L: 0, "3": 0, N: 0, other: 0 };
+    const plan = { E: 0, F: 0, G: 0, K: 0, M: 0, L: 0, "3": 0, N: 0, other: 0 };
+
+    const items = (state.takenMeta && state.takenMeta.courseItems) || [];
+    for (const it of items) {
+      if (it.cat !== "gened") continue;
+      const cr = Number(it.credits) || 0;
+      const area = it.geArea || TakenParser.detectGenedArea("", it.name);
+      if (area && done[area] !== undefined) done[area] += cr;
+      else done.other += cr;
+    }
+    for (const c of selected || []) {
+      const isGe = c.category === "gened" || (c.genedAreas && c.genedAreas.length > 0);
+      if (!isGe) continue;
+      const cr = Number(c.credits) || 0;
+      const area = (c.genedAreas && c.genedAreas[0]) || TakenParser.detectGenedArea("", c.name);
+      if (area && plan[area] !== undefined) plan[area] += cr;
+      else plan.other += cr;
+    }
+
+    const totalDone = Object.values(done).reduce((a, b) => a + b, 0);
+    const totalPlan = Object.values(plan).reduce((a, b) => a + b, 0);
+    const coreDone = done.M + done.L;
+    const corePlan = plan.M + plan.L;
+
+    const buckets = [
+      { key: "3", label: "國文／敘事", done: done["3"], plan: plan["3"], min: 4, hint: "語文必 4" },
+      { key: "N", label: "外國語文", done: done.N, plan: plan.N, min: 4, hint: "語文 ≥ 4" },
+      { key: "L", label: "資訊素養", done: done.L, plan: plan.L, min: 1, hint: "校定必 1" },
+      { key: "M", label: "核心素養", done: coreDone, plan: corePlan, min: 3, hint: "含資素 ≥ 3" },
+      { key: "E", label: "人文領域", done: done.E, plan: plan.E, min: 2, hint: "至少 1 門" },
+      { key: "F", label: "社會領域", done: done.F, plan: plan.F, min: 2, hint: "至少 1 門" },
+      { key: "G", label: "自然領域", done: done.G, plan: plan.G, min: 2, hint: "至少 1 門" },
+      { key: "K", label: "統合領域", done: done.K, plan: plan.K, min: 4, hint: "至少 4 學分" },
+    ];
+
+    const missingAreas = buckets
+      .filter((b) => b.done + b.plan < b.min)
+      .map((b) => b.key);
+
+    return { totalDone, totalPlan, totalTarget: 28, buckets, missingAreas };
+  }
+
+  function renderGenedChecklist(selected) {
+    const grid = document.getElementById("genedGrid");
+    const badge = document.getElementById("genedTotalBadge");
+    if (!grid) return;
+    const gp = computeGenedProgress(selected);
+    const totalAll = gp.totalDone + gp.totalPlan;
+    if (badge) {
+      badge.textContent = `${gp.totalDone}${gp.totalPlan ? `+${gp.totalPlan}` : ""} / ${gp.totalTarget} 學分`;
+    }
+    grid.innerHTML = gp.buckets
+      .map((b) => {
+        const cur = b.done + b.plan;
+        const met = cur >= b.min;
+        return `<div class="ge-cell ${met ? "met" : ""}">
+          <div class="ge-cell-top"><span>${esc(b.label)}</span><span>${met ? "✓" : `缺 ${b.min - cur}`}</span></div>
+          <div class="ge-cell-val mono">${b.done}${b.plan ? `<span style="opacity:.75">+${b.plan}</span>` : ""} / ${b.min}</div>
+          <div class="ge-cell-sub">${esc(b.hint)}</div>
+        </div>`;
+      })
+      .join("");
   }
 
   function renderRequiredChecklist() {
@@ -1402,13 +1470,16 @@
     if (avoidVals.includes("day1")) avoidDays.push(1);
     if (avoidVals.includes("day5")) avoidDays.push(5);
 
-    const res = Scheduler.generateSchedules(allCourses, periodsMeta, {
+      const gp = computeGenedProgress(getSelectedCourses());
+      const res = Scheduler.generateSchedules(allCourses, periodsMeta, {
       algorithm,
       majorDept,
       majorGrade,
       targetCredits,
       genedMode,
       genedAreas,
+      missingGenedAreas: gp.missingAreas,
+      includeOtherDepts: Boolean(document.getElementById("autoIncludeOtherDepts")?.checked),
       includeTaica: document.getElementById("autoIncludeTaica").checked,
       includeNtcu: document.getElementById("autoIncludeNtcu").checked,
       includeExt: document.getElementById("autoIncludeExt").checked,
@@ -1729,11 +1800,11 @@
         if (!existing.has(norm)) {
           existing.add(norm);
           state.takenCourses.push(it.name);
-          curItems.push({ name: it.name, cat: it.cat || "other", credits: Number(it.credits) || 0 });
+          curItems.push({ name: it.name, cat: it.cat || "other", geArea: it.geArea || "", credits: Number(it.credits) || 0 });
           itemIdx.set(norm, curItems.length - 1);
           added += 1;
         } else if (itemIdx.has(norm) && it.credits > 0 && !(curItems[itemIdx.get(norm)].credits > 0)) {
-          curItems[itemIdx.get(norm)] = { name: it.name, cat: it.cat || "other", credits: Number(it.credits) || 0 };
+          curItems[itemIdx.get(norm)] = { name: it.name, cat: it.cat || "other", geArea: it.geArea || "", credits: Number(it.credits) || 0 };
         }
       }
       const totals = TakenParser.summarizeItems(curItems);
@@ -1917,7 +1988,7 @@
     applyLanguage();
     wireEvents();
     try {
-      const ver = "20261228-nchu-v3";
+      const ver = "20261228-nchu-v4";
       const [periodsRes, nchuRes, ntcuRes] = await Promise.all([
         fetch(`./data/periods.json?v=${ver}`, { cache: "no-store" }),
         fetch(`./data/nchu-1152-courses.json?v=${ver}`, { cache: "no-store" }),
